@@ -1,5 +1,7 @@
 # Lunar Dragons Codex - Technical Handoff
 
+> **Historical record.** See the [project index](../../PROJECT_INDEX.md) for current scope, workflow and safety rules. Operational statements below refer to the original handoff.
+
 This document records the completed production cutover and the operating contract for the Lunar Dragons Codex website and its GPT integration. It supersedes pre-cutover notes that described the versioned API as future work.
 
 ## 1. Current production baseline

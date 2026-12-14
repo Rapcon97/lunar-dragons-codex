@@ -4,19 +4,7 @@ The Lunar Dragons Codex is a persistent, in-universe archive for the homebrew Wa
 
 Production: [https://lunardragons.cloud](https://lunardragons.cloud)
 
-## Current production baseline
-
-As of 2026-08-10:
-
-- active Site release: `159`
-- active environment revision: `5`
-- GitHub source commit: `113796967d3db80c93655abbd0ee87f5005ea434`
-- Site provenance commit: `1ee2ca5453a25bb74ec09640ec3ae1564a37f664`
-- application tests: 81/81 passing
-- rendered-interface tests: 20/20 passing
-- GPT API tests: 53/53 passing
-
-Structured-lore totals and status counts are live, mutable archive data. Read them from the D1-backed Chronicle administration view or protected API rather than relying on a count copied into documentation.
+Start with the [project index](PROJECT_INDEX.md), [development workflow](docs/DEVELOPMENT.md) and [current roadmap](docs/ROADMAP.md). The Codex is the authority for confirmed Chapter lore. The Universe Generator supports worldbuilding. The [release archive](docs/archive/RELEASES.md) holds dated recovery references. Check the existing Site for actual deployment state.
 
 ## Project purpose
 
@@ -85,47 +73,18 @@ npm run lint         # Run ESLint
 npm run db:generate  # Generate a Drizzle migration after an approved schema change
 ```
 
-## Build and tests
+## Development and verification
 
-### Validation lanes
-
-Use the smallest safe lane for the change. The verifier inspects changed paths and automatically escalates to a stronger lane when protected files are present.
+Follow the [working agreement](AGENTS.md). Name the files that belong to your task and supply relevant tests when their names differ. Ordinary local checks leave other chats' build output alone.
 
 ```powershell
-npm run verify:ui        # CSS, presentation components, copy, icons and public assets
-npm run verify:standard  # UI behavior, navigation and ordinary application logic
-npm run verify:protected # API, auth, archive storage, schema, bindings or OpenAPI work
+npm run test:fast
+npm run verify:local -- app/_components/relay-transmission.ts
+npm run verify:local -- tests/lore-publication.test.mjs tests/character-records.test.mjs
+npm run verify:milestone
 ```
 
-The UI lane runs one production build and the rendered-interface regressions. The standard lane runs the complete application suite. The protected lane adds the complete GPT API suite. Every lane also removes any build-copied `.dev.vars` file and verifies the Site's logical bindings, excluded environment files, and staging-resource isolation.
-
-Prefer batching several related presentation refinements into one validated release. Do not rerun a stronger lane when the exact source tree has already passed it.
-
-Run the focused GPT API regression suite:
-
-```powershell
-npm run test:gpt-api
-```
-
-Run the application build and rendered HTML tests:
-
-```powershell
-npm test
-```
-
-Run the build independently:
-
-```powershell
-npm run build
-```
-
-Lint the Custom GPT OpenAPI document when its contract changes:
-
-```powershell
-npx @redocly/cli lint openapi/lunar-dragons-gpt.yaml
-```
-
-At the current release-159 source baseline, the application suite passes 81/81 tests, the rendered-interface suite passes 20/20 tests, and the GPT API suite passes 53/53 tests.
+See [Development](docs/DEVELOPMENT.md) for whole-tree UI, standard and protected checks, promotion, source-only validation and Git handoff. A completed milestone has a local checkpoint. An author-approved milestone can be synchronized after checking deployment triggers. Publication needs an explicit request.
 
 ## Runtime secrets
 
@@ -171,15 +130,11 @@ The transmission system has completed four development stages:
 
 The Command Vox-Missive and dedicated Relay page share the same transcript model and presentation. Generated messages are in-universe simulation content, not structured canon.
 
-The exact receiving star system of the `Lunaris` remains deliberately unresolved. `TRACE RELAY PATH` is deferred until approved route topology and a receiving location exist. Sector Intel prototype/simulacrum content is a non-canon development aid and must not be treated as established lore.
+The receiving location of the `Lunaris` is unresolved in the existing model. Author-directed travel and relay tracing are [future capabilities](docs/UNIVERSE_ENGINE.md). Keep uncertain reports and prototype Sector Intel distinct from confirmed history.
 
 ## GPT API
 
-The production GPT API is available under `/api/gpt/v1/*` and requires:
-
-```http
-Authorization: Bearer <GPT_API_KEY>
-```
+The current source still serves `/api/gpt/v1/*`. [Phase 2](docs/ROADMAP.md) covers disabling the external adapter while preserving its source. Until implemented, enforce the [route contract](app/api/AGENTS.md) including Bearer authentication.
 
 Primary routes:
 
@@ -217,33 +172,6 @@ Its production server is `https://lunardragons.cloud`. Treat the published v1 sc
 
 ## Deployment safety
 
-The production Site and its managed resources already exist. Routine work must reuse them.
+Use the [security and release checklist](docs/SECURITY.md) for every authorized publication. Reuse the existing Site and protect logical bindings, access policy, authentication, secrets, D1 data and R2 assets. Inspect the migration ledger and verify how the Site applies migrations. Only safe, non-destructive migrations for that release are covered. Destructive operations require separate approval.
 
-Before saving or deploying a Site version:
-
-1. Run the appropriate `npm run verify:*` lane. API, authentication, archive, schema, OpenAPI and binding changes require `npm run verify:protected`.
-2. Confirm `.openai/hosting.json` still targets the existing Site project and logical `DB` / `CHAPTER_ASSETS` bindings.
-3. Confirm the artifact contains no `.dev.vars`, `.env`, plaintext secrets, staging data, or staging resource IDs.
-4. Inspect additive D1 migrations and verify how Sites will apply them.
-5. Preserve production D1/R2 data, guest users, Sign in with ChatGPT, administrator authorization, access policy, custom domain, and existing secrets.
-6. Keep production and staging resources isolated.
-
-Do not perform database, secret, DNS, authentication, access-policy, or deployment changes without explicit authorization.
-
-## Current and historical production references
-
-Current live baseline:
-
-- Site release: `159`
-- Environment revision: `5`
-- Source commit: `113796967d3db80c93655abbd0ee87f5005ea434`
-- Site provenance commit: `1ee2ca5453a25bb74ec09640ec3ae1564a37f664`
-
-Historical GPT cutover/recovery reference:
-
-- Site release at cutover: `101`
-- Git tag: `release-101-gpt-integration`
-- Commit: `d8f7b1c7abfac5cf35807931dcc64321d64ad1c7`
-- GPT regression result at cutover: 41/41 passing
-
-For the full production state, API rules, and recovery reference, see [`CODEX_TECHNICAL_HANDOFF.md`](CODEX_TECHNICAL_HANDOFF.md).
+For historical records and recovery evidence see the [archive](docs/archive/README.md).

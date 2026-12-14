@@ -2,77 +2,9 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
-const LANES = ["ui", "standard", "protected"];
-const requestedLane = process.argv[2] ?? "standard";
-
-if (!LANES.includes(requestedLane)) {
-  console.error(`Unknown validation lane: ${requestedLane}`);
-  console.error(`Choose one of: ${LANES.join(", ")}`);
-  process.exit(2);
-}
-
-const protectedPatterns = [
-  /^\.openai\//,
-  /^app\/api\//,
-  /^app\/(?:admin-config|archive-auth|archive-data|character-extractor|character-records|chatgpt-auth|chronicle-visibility|gpt-api-adapter|gpt-api-auth|lore-editor|lore-publication)\.ts$/,
-  /^db\//,
-  /^drizzle\//,
-  /^openapi\//,
-  /^storage\//,
-  /^tests\/gpt-api-/,
-  /^worker\//,
-  /^wrangler(?:\.sites)?\.jsonc$/,
-];
-
-const uiPatterns = [
-  /^app\/.*\.(?:css|tsx)$/,
-  /^public\//,
-  /^tests\/rendered-html\.test\.mjs$/,
-];
-
-// Repository documentation does not enter the Site artifact. Keep local handoff
-// drafts from promoting an otherwise presentation-only check to the standard lane.
-const validationNeutralPatterns = [/^[^/]+\.md$/u];
+import { changedFiles, integrationLane, lanes, localPlan } from "./verification-plan.mjs";
 
 const textLikeArtifact = /\.(?:js|mjs|cjs|json|jsonc|html|css|txt|sql|yaml|yml|map)$/u;
-
-function gitLines(args) {
-  try {
-    return execFileSync("git", args, { encoding: "utf8" })
-      .split(/\r?\n/u)
-      .map((line) => line.trim().replaceAll("\\", "/"))
-      .filter(Boolean);
-  } catch {
-    return [];
-  }
-}
-
-function changedFiles() {
-  return [
-    ...new Set([
-      ...gitLines(["diff", "--name-only", "HEAD"]),
-      ...gitLines(["diff", "--cached", "--name-only"]),
-      ...gitLines(["diff", "--name-only", "origin/master...HEAD"]),
-      ...gitLines(["ls-files", "--others", "--exclude-standard"]),
-    ]),
-  ].sort();
-}
-
-function requiredLane(files) {
-  if (files.some((file) => protectedPatterns.some((pattern) => pattern.test(file)))) {
-    return "protected";
-  }
-
-  const validationFiles = files.filter(
-    (file) => !validationNeutralPatterns.some((pattern) => pattern.test(file)),
-  );
-
-  if (validationFiles.some((file) => !uiPatterns.some((pattern) => pattern.test(file)))) {
-    return "standard";
-  }
-
-  return "ui";
-}
 
 function run(command, args) {
   let executable = command;
@@ -173,17 +105,37 @@ function auditBuild() {
   }
 }
 
-const files = changedFiles();
-const minimumLane = requiredLane(files);
-const effectiveLane =
-  LANES.indexOf(minimumLane) > LANES.indexOf(requestedLane) ? minimumLane : requestedLane;
+const [, , requestedLane = "standard", ...inputs] = process.argv;
+let lane = requestedLane;
+if (requestedLane === "local") {
+  const plan = localPlan(inputs);
+  if (plan.lane === "local") {
+    console.log("Local check only. Selected suites: " + plan.tests.join(", "));
+    if (plan.lint.length) run("node", ["node_modules/eslint/bin/eslint.js", "--", ...plan.lint]);
+    run("node", ["--experimental-strip-types", "--test", ...plan.tests]);
+    console.log("Local checks passed. Milestone and release checks are separate.");
+    process.exit(0);
+  }
+  lane = plan.lane;
+} else if (!lanes.includes(requestedLane)) {
+  throw new Error("Unknown validation lane: " + requestedLane);
+} else if (inputs.length) {
+  throw new Error("Only verify:local accepts a file selection.");
+}
 
-console.log(`Requested lane: ${requestedLane}`);
-console.log(`Effective lane: ${effectiveLane}`);
-console.log(files.length > 0 ? `Changed files: ${files.length}` : "Changed files: none detected");
-
+let files;
+try {
+  files = changedFiles(args => execFileSync("git", args, { encoding: "utf8" }));
+} catch {
+  console.warn("Could not establish the full Git change set. Running protected checks.");
+  lane = "protected";
+}
+const effectiveLane = integrationLane(lane, files ?? []);
+console.log("Requested lane: " + requestedLane);
+console.log("Effective lane: " + effectiveLane);
+console.log("Changed files: " + (files?.length ?? "unknown"));
 if (effectiveLane !== requestedLane) {
-  console.log(`Safety escalation: ${requestedLane} -> ${effectiveLane}`);
+  console.log("Safety escalation: " + requestedLane + " -> " + effectiveLane);
 }
 
 const startedAt = Date.now();
